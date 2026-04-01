@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>20/10</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: black;
+        height: 100%;
+        touch-action: none;
+        font-family: "Segoe UI", sans-serif;
+      }
+
+      /* Nút bắt đầu */
+      #playBtn {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(90deg, #ff5fa2, #ffb6c1);
+        border: none;
+        padding: 12px 28px;
+        border-radius: 25px;
+        font-size: 18px;
+        font-weight: bold;
+        color: white;
+        cursor: pointer;
+        box-shadow: 0 0 15px rgba(255, 105, 180, 0.6);
+        transition: all 0.3s;
+        z-index: 10;
+      }
+      #playBtn:hover {
+        transform: translate(-50%, -50%) scale(1.05);
+      }
+
+      /* Dòng chữ chúc */
+      #message {
+        position: absolute;
+        top: 8%;
+        width: 100%;
+        text-align: center;
+        font-size: clamp(16px, 5vw, 28px);
+        font-weight: bold;
+        background: linear-gradient(90deg, #ffb6c1, #ff69b4, #ff1493, #ffb6c1);
+        -webkit-background-clip: text;
+        color: transparent;
+        text-shadow: 0 0 8px rgba(255, 192, 203, 0.6);
+        animation: glow 3s infinite linear;
+        letter-spacing: 1.5px;
+        z-index: 5;
+        display: none; /* Ẩn lúc đầu */
+        opacity: 0;
+        transition: opacity 2s ease-in-out;
+      }
+
+      @keyframes glow {
+        0% {
+          text-shadow: 0 0 10px #ff80c0, 0 0 20px #ff4da6, 0 0 30px #ff1a75;
+        }
+        50% {
+          text-shadow: 0 0 20px #ffb6c1, 0 0 30px #ff69b4, 0 0 40px #ff1493;
+        }
+        100% {
+          text-shadow: 0 0 10px #ff80c0, 0 0 20px #ff4da6, 0 0 30px #ff1a75;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Dòng chữ chúc -->
+    <div id="message">💖 Chúc em có một ngày sinh nhật thật vui vẻ, bước sang tuổi mới hãy cười nhiều hơn và vui vẻ hơn, đừng suy nghĩ tiêu cực nữa nhé em đã đủ mệt rồi. Chúc em sau này có tiền đầy túi, tình đầy tim, có anh luôn đồng hành cùng em, mãi hạnh phúc nhéee!!! 💖</div>
+
+    <!-- Nút phát nhạc -->
+    <button id="playBtn">💗 Happy Birthday To You 💗</button>
+
+    <!-- Nhạc -->
+    <audio
+      id="bgm"
+      src="music/Nothing's Gonna Change My Love For You.mp3"
+      loop></audio>
+
+    <!-- Thư viện -->
+    <script src="js/three.min.js"></script>
+    <script src="js/MeshSurfaceSampler.js"></script>
+    <script src="js/TrackballControls.js"></script>
+    <script src="js/simplex-noise.js"></script>
+    <script src="js/OBJLoader.js"></script>
+    <script src="js/gsap.min.js"></script>
+
+    <script>
+      const playBtn = document.getElementById("playBtn");
+      const bgm = document.getElementById("bgm");
+      const message = document.getElementById("message");
+
+      playBtn.addEventListener("click", async () => {
+        try {
+          await bgm.play();
+          playBtn.remove();
+          // Hiện dòng chữ chúc sau khi bấm nút
+          message.style.display = "block";
+          setTimeout(() => (message.style.opacity = 1), 100);
+          startScene();
+        } catch (e) {
+          alert("Trình duyệt đang chặn phát nhạc tự động, vui lòng chạm lại!");
+        }
+      });
+
+      // Phần hiệu ứng trái tim
+      function startScene() {
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(
+          59,
+          window.innerWidth / window.innerHeight,
+          0.9,
+          1000
+        );
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setClearColor(new THREE.Color("rgb(0,0,0)"));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        document.body.appendChild(renderer.domElement);
+
+        if (window.innerWidth < 768) camera.position.z = 2.5;
+        else camera.position.z = 1.8;
+
+        const controls = new THREE.TrackballControls(camera, renderer.domElement);
+        controls.noPan = true;
+        controls.maxDistance = 3;
+        controls.minDistance = 0.7;
+
+        const group = new THREE.Group();
+        scene.add(group);
+
+        let heart, sampler, originHeart;
+
+        new THREE.OBJLoader().load(
+          "https://assets.codepen.io/127738/heart_2.obj",
+          (obj) => {
+            heart = obj.children[0];
+            heart.geometry.rotateX(-Math.PI * 0.5);
+            heart.geometry.scale(0.035, 0.037, 0.045);
+            heart.geometry.translate(0, -0.4, 0);
+            group.add(heart);
+
+            heart.material = new THREE.MeshBasicMaterial({
+              color: new THREE.Color("rgb(0,0,0)"),
+            });
+
+            originHeart = Array.from(heart.geometry.attributes.position.array);
+            sampler = new THREE.MeshSurfaceSampler(heart).build();
+            init();
+            renderer.setAnimationLoop(render);
+          }
+        );
+
+        const geometry = new THREE.BufferGeometry();
+        const material = new THREE.PointsMaterial({
+          vertexColors: true,
+          size: 0.009,
+        });
+        const particles = new THREE.Points(geometry, material);
+        group.add(particles);
+
+        const simplex = new SimplexNoise();
+        const pos = new THREE.Vector3();
+        const palette = [
+          new THREE.Color("#C71585"),
+          new THREE.Color("#FFB6C1"),
+          new THREE.Color("#DB7093"),
+          new THREE.Color("#FF6699"),
+        ];
+
+        class SparkPoint {
+          constructor() {
+            sampler.sample(pos);
+            this.color = palette[Math.floor(Math.random() * palette.length)];
+            this.rand = Math.random() * 0.06;
+            this.pos = pos.clone();
+          }
+          update(a) {
+            const noise =
+              simplex.noise4D(this.pos.x, this.pos.y, this.pos.z, 0.1) + 1.5;
+            const noise2 =
+              simplex.noise4D(
+                this.pos.x * 500,
+                this.pos.y * 500,
+                this.pos.z * 500,
+                1
+              ) + 1;
+            this.one = this.pos
+              .clone()
+              .multiplyScalar(1.01 + noise * 0.15 * beat.a);
+            this.two = this.pos
+              .clone()
+              .multiplyScalar(1 + noise2 * 1 * (beat.a + 0.3) - beat.a * 1.2);
+          }
+        }
+
+        let spikes = [];
+        function init() {
+          spikes = [];
+          const count = window.innerWidth < 768 ? 4000 : 10000;
+          for (let i = 0; i < count; i++) spikes.push(new SparkPoint());
+        }
+
+        const beat = { a: 0 };
+        gsap
+          .timeline({ repeat: -1, repeatDelay: 0.3 })
+          .to(beat, { a: 0.5, duration: 0.6, ease: "power2.in" })
+          .to(beat, { a: 0.0, duration: 0.6, ease: "power3.out" });
+
+        const maxZ = 0.23;
+        const rateZ = 0.5;
+
+        function render(a) {
+          const positions = [];
+          const colors = [];
+          spikes.forEach((g) => {
+            g.update(a);
+            const rand = g.rand;
+            const color = g.color;
+            if (maxZ * rateZ + rand > g.one.z && g.one.z > -maxZ * rateZ - rand) {
+              positions.push(g.one.x, g.one.y, g.one.z);
+              colors.push(color.r, color.g, color.b);
+            }
+            if (
+              maxZ * rateZ + rand * 2 > g.one.z &&
+              g.one.z > -maxZ * rateZ - rand * 2
+            ) {
+              positions.push(g.two.x, g.two.y, g.two.z);
+              colors.push(color.r, color.g, color.b);
+            }
+          });
+
+          geometry.setAttribute(
+            "position",
+            new THREE.BufferAttribute(new Float32Array(positions), 3)
+          );
+          geometry.setAttribute(
+            "color",
+            new THREE.BufferAttribute(new Float32Array(colors), 3)
+          );
+
+          const vs = heart.geometry.attributes.position.array;
+          for (let i = 0; i < vs.length; i += 3) {
+            const v = new THREE.Vector3(
+              originHeart[i],
+              originHeart[i + 1],
+              originHeart[i + 2]
+            );
+            const noise =
+              simplex.noise4D(
+                originHeart[i] * 1.5,
+                originHeart[i + 1] * 1.5,
+                originHeart[i + 2] * 1.5,
+                a * 0.0005
+              ) + 1;
+            v.multiplyScalar(0 + noise * 0.15 * beat.a);
+            vs[i] = v.x;
+            vs[i + 1] = v.y;
+            vs[i + 2] = v.z;
+          }
+          heart.geometry.attributes.position.needsUpdate = true;
+          controls.update();
+          renderer.render(scene, camera);
+        }
+
+        window.addEventListener("resize", () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      }
+    </script>
+  </body>
+</html>
